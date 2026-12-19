@@ -53,7 +53,7 @@ namespace xpatch
 			xpatch::jmp jmp{ .addr{ tar.uintptr - org.uintptr - 5 } };
 			return mem::write(org, &jmp, sizeof(xpatch::jmp), backup);
 		}
-		else 
+		if constexpr (sizeof(void*) == 8)
 		{
 			xpatch::jmp_x64 jmp_x64
 			{
