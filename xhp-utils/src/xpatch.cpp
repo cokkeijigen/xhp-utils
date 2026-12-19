@@ -27,6 +27,7 @@ namespace xpatch
 				::ReadProcessMemory(INVALID_HANDLE_VALUE, ptr.ptr, backup, size, &read);
 			}
 			::WriteProcessMemory(INVALID_HANDLE_VALUE, ptr.ptr, buffer, size, &written);
+			::FlushInstructionCache(::GetCurrentProcess(), ptr.ptr, size);
 			::VirtualProtect(ptr.ptr, size, protect, &protect);
 			return size == written;
 		}
