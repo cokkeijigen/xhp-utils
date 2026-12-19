@@ -27,20 +27,20 @@ set(CMAKE_CXX_STANDARD 23) #建议使用cpp23
 
 include(FetchContent)
 FetchContent_Declare(
-    xhook
-    GIT_REPOSITORY https://github.com/cokkeijigen/xhook.git
+    xhp-utils
+    GIT_REPOSITORY https://github.com/cokkeijigen/xhp-utils.git
     GIT_TAG master
 )
-FetchContent_MakeAvailable(xhook)
+FetchContent_MakeAvailable(xhp-utils)
 
 ...
 
 target_link_libraries(YOUR_PROJECT_NAME
-	xhook::xhook
+	xhp-utils
 	...
 )
 ```
-或者使用`git clone -b master https://github.com/cokkeijigen/xhook.git` 克隆到你的项目文件夹下，再`add_subdirectory(xhook)`也行。
+或者使用`git clone -b master https://github.com/cokkeijigen/xhp-utils.git` 克隆到你的项目文件夹下，再`add_subdirectory(xhp-utils)`也行。
 
 ## `xhook::ptr ->* xhook::target` 与 `xhook::target::call`
 ```cpp
@@ -481,6 +481,6 @@ extern "C" auto main(int, char**) -> int
 	return {};
 }
 ```
-其他演示代码请看[example](https://github.com/cokkeijigen/xhook/tree/master/example)。
+其他演示代码请看[example](https://github.com/cokkeijigen/xhp-utils/tree/master/example)。
 
 部分抽象写法借鉴了[lsplant::hook_helper](https://github.com/LSPosed/LSPlant/blob/master/lsplant/src/main/jni/include/utils/hook_helper.hpp)。 <br>
