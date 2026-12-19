@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+#include <concepts>
 
 namespace xpatch 
 {
@@ -6,19 +8,19 @@ namespace xpatch
 	#pragma pack(push, 1)
 	struct jmp
 	{
-		std::uint8_t jmp{ 0xE9 };
-		std::uintptr_t    addr{};
+		std::uint8_t _jmp{ 0xE9 };
+		std::uintptr_t     addr{};
 	};
 	#pragma pack(pop)
 
 	#pragma pack(push, 1)
 	struct jmp_x64
 	{
-		std::uint8_t  push  { 0x68 };
+		std::uint8_t  _push { 0x68 };
 		std::uint32_t low   {};
-		std::uint8_t  mov[4]{ 0xC7, 0x44, 0x24, 0x04 };
+		std::uint8_t  _mov[4]{ 0xC7, 0x44, 0x24, 0x04 };
 		std::uint32_t high  {};
-		std::uint8_t  ret   { 0xC3 };
+		std::uint8_t  _ret  { 0xC3 };
 	};
 	#pragma pack(pop)
 
@@ -38,17 +40,17 @@ namespace xpatch
 	#pragma pack(push, 1)
     struct call
     {
-        std::uint8_t call{ 0xE8 };
-        std::uintptr_t     addr{};
+        std::uint8_t _call{ 0xE8 };
+        std::uintptr_t      addr{};
     };
     #pragma pack(pop)
 
 	#pragma pack(push, 1)
     struct call_x64
     {
-        std::uint8_t   mov_r11 [2]{ 0x49, 0xBB };
+        std::uint8_t   _mov_r11 [2]{ 0x49, 0xBB };
         std::uintptr_t addr{};
-        std::uint8_t   call_r11[2]{ 0xFF, 0xD3 };
+        std::uint8_t   _call_r11[2]{ 0xFF, 0xD3 };
     };
     #pragma pack(pop)
 
