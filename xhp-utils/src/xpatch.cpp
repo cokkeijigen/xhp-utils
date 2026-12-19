@@ -48,19 +48,23 @@ namespace xpatch
 
 	auto jmp_write(xpatch::uniptr_t org, xpatch::uniptr_t tar, xpatch::jmp_backup* backup) noexcept -> bool
 	{
-		if constexpr (sizeof(void*) == 4) 
+		if constexpr (sizeof(void*) == 4)
 		{
 			xpatch::jmp jmp{ .addr{ tar.uintptr - org.uintptr - 5 } };
 			return mem::write(org, &jmp, sizeof(xpatch::jmp), backup);
 		}
-		if constexpr (sizeof(void*) == 8)
+		else if constexpr (sizeof(void*) == 8)
 		{
 			xpatch::jmp_x64 jmp_x64
 			{
-				.low  = static_cast<uint32_t>(tar.uintptr),
+				.low = static_cast<uint32_t>(tar.uintptr),
 				.high = static_cast<uint32_t>(tar.uintptr >> 32)
 			};
 			return mem::write(org, &jmp_x64, sizeof(xpatch::jmp_x64), backup);
+		} 
+		else 
+		{
+			return false;
 		}
 	}
 
@@ -71,10 +75,14 @@ namespace xpatch
 			xpatch::call call{ .addr{ tar.uintptr - org.uintptr - 5 } };
 			return mem::write(org, &call, sizeof(xpatch::call), backup);
 		}
-		else 
+		else if constexpr ((sizeof(void*) == 8))
 		{
 			xpatch::call_x64 call{ .addr{ tar.uintptr } };
 			return mem::write(org, &call, sizeof(xpatch::call_x64), backup);
+		}
+		else 
+		{
+			return false;
 		}
 	}
 }
