@@ -33,21 +33,21 @@ set(CMAKE_CXX_STANDARD 23) #cpp23 recommended
 
 include(FetchContent)
 FetchContent_Declare(
-    xhook
-    GIT_REPOSITORY https://github.com/cokkeijigen/xhook.git
+    xhp-utils
+    GIT_REPOSITORY https://github.com/cokkeijigen/xhp-utils.git
     GIT_TAG master
 )
-FetchContent_MakeAvailable(xhook)
+FetchContent_MakeAvailable(xhp-utils)
 
 ...
 
 target_link_libraries(YOUR_PROJECT_NAME
-	xhook::xhook
+	xhp-utils
 	...
 )
 ```
 
-Or use `git clone -b master https://github.com/cokkeijigen/xhook.git` to clone into your project folder, then `add_subdirectory(xhook)` also works.
+Or use `git clone -b master https://github.com/cokkeijigen/xhp-utils.git` to clone into your project folder, then `add_subdirectory(xhp-utils)` also works.
 
 ## `xhook::ptr ->* xhook::target` and `xhook::target::call`
 
@@ -508,6 +508,6 @@ extern "C" auto main(int, char**) -> int
 }
 ```
 
-For other demo code, please see [example](https://github.com/cokkeijigen/xhook/tree/master/example).
+For other demo code, please see [example](https://github.com/cokkeijigen/xhp-utils/tree/master/example).
 
 Some abstract syntax is borrowed from [lsplant::hook_helper](https://github.com/LSPosed/LSPlant/blob/master/lsplant/src/main/jni/include/utils/hook_helper.hpp). <br>
