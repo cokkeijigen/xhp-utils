@@ -828,11 +828,21 @@ namespace xhook
 
     };
 
+    template<class funcptr_t>
+    struct invoke_args;
+
     struct rva
     {
         using rva_type = rva;
         
         void* value;
+
+        template<xhook::is_function_pointer funcptr_t, class... args_t>
+        requires std::is_invocable_v<funcptr_t, args_t...>
+        inline auto call(args_t&&... args) const noexcept -> xhook::invoke_args<funcptr_t>
+        {
+            return xhook::invoke_args<funcptr_t>{ *this, std::forward<args_t>(args)... };
+        }
 
         inline rva(void* _rva) noexcept : value{ _rva }
         {
@@ -1114,6 +1124,44 @@ namespace xhook
         requires std::same_as<typename T::funcptr_t, std::remove_cvref_t<decltype(T::func)>>;
         
         { invoke(func) } -> std::same_as<typename T::ret_type>;
+    };
+
+    template<class _func>
+    struct invoke_args : xhook::invoke_function_traits<_func>
+    {
+        using funcptr_t = _func;
+        using m_this    = xhook::invoke_function_traits<funcptr_t>;
+        using ret_type    = typename m_this::ret_type;
+
+        xhook::rva rva;
+
+        template<class... Args>
+        inline invoke_args(xhook::rva r, Args&&... args) noexcept
+            : m_this(std::forward<Args>(args)...), rva(r)
+        {
+        }
+
+        inline auto operator()(funcptr_t ptr) const noexcept -> ret_type
+        {
+            if constexpr (std::is_member_function_pointer_v<funcptr_t>)
+            {
+                return std::apply(std::bind_front(ptr, m_this::object), m_this::values);
+            }
+            else
+            {
+                return std::apply(ptr, m_this::values);
+            }
+        }
+    };
+
+    template<class T>
+    concept is_invoke_args = requires(T args, typename T::funcptr_t func)
+    {
+        typename T::funcptr_t;
+        typename T::ret_type;
+        requires xhook::is_function_pointer<typename T::funcptr_t>;
+        requires xhook::is_rva<decltype(args.rva)>;
+        { args(func) } -> std::same_as<typename T::ret_type>;
     };
 
     namespace call
@@ -1805,7 +1853,7 @@ namespace xhook
 
     public:
 
-        inline xmodule() noexcept : m_base{ xhook::get_base() }
+        inline xmodule() noexcept : m_base{ nullptr }
         {
         };
 
@@ -1819,6 +1867,30 @@ namespace xhook
 
         inline xmodule(const xhook::xmodule& other) noexcept : m_base{ other.m_base }
         {
+        }
+
+        template<class T = void*>
+        requires (xhook::is_valid_pointer<T>)
+        inline auto get_addr(const char* symbol) noexcept -> T
+        {
+            xhook::uniptr_t<T> ret{};
+            if (this->m_base != nullptr) 
+            {
+                ret.ptr = xhook::get_addr(this->m_base, symbol);
+            }
+            return ret.raw;
+        }
+
+        template<class T = void*>
+        requires (xhook::is_valid_pointer<T>)
+        inline auto get_addr(std::string_view symbol) noexcept -> T
+        {
+            xhook::uniptr_t<T> ret{};
+            if (this->m_base != nullptr) 
+            {
+                ret.ptr = xhook::get_addr(this->m_base, symbol);
+            }
+            return this->get_addr<T>(symbol.data());
         }
 
         template<class char_t>
@@ -2022,6 +2094,18 @@ namespace xhook
             }
         }
         
+        template<xhook::is_invoke_args invoke_t>
+        auto operator->*(invoke_t args) const noexcept -> typename invoke_t::ret_type
+        {
+            using funcptr_t = typename invoke_t::funcptr_t;
+            xhook::uniptr_t<funcptr_t> ptr
+            {
+                reinterpret_cast<std::uintptr_t>(this->m_base) +
+                reinterpret_cast<std::uintptr_t>(args.rva.value)
+            };
+            return args(ptr.raw);
+        }
+
         template<xhook::is_symbol_entry entry_t>
         auto operator&(entry_t entry) const noexcept -> xhook::result<typename entry_t::type&, typename entry_t::type>
         {
@@ -2062,6 +2146,12 @@ namespace xhook
             return *this;
         }
 
+        static inline auto main() noexcept -> xhook::xmodule
+        {
+            return xhook::get_base();
+        }
+
+        static auto self() noexcept -> xhook::xmodule;
     };
 
     template <class char_t, size_t N>
