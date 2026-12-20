@@ -4,6 +4,69 @@
 
 namespace xpatch 
 {
+	
+	union uniptr_t
+	{
+		void* ptr;
+		std::intptr_t   intptr;
+		std::uintptr_t uintptr;
+
+		inline uniptr_t() noexcept : ptr{ nullptr } 
+		{
+		}
+
+		inline uniptr_t(void* _ptr) noexcept : ptr{ _ptr }
+		{
+		}
+
+		template<class T>
+		requires (std::is_member_function_pointer_v<std::remove_reference_t<T>> || 
+				  std::is_function_v<std::remove_pointer_t<std::remove_reference_t<T>>>)
+		inline uniptr_t(T _ptr) noexcept
+		{
+			union _type{ decltype(_ptr) raw; void* ptr; };
+			this->ptr = _type{ .raw{ _ptr } }.ptr;
+		}
+
+		inline uniptr_t(std::integral auto _ptr) noexcept
+		{
+			this->ptr = reinterpret_cast<void*>(static_cast<uintptr_t>(_ptr));
+		}
+
+		inline auto operator==(std::nullptr_t) noexcept -> bool 
+		{
+			return this->ptr == nullptr;
+		}
+
+		inline auto operator!=(std::nullptr_t) noexcept -> bool 
+		{
+			return this->ptr != nullptr;
+		}
+
+		inline auto operator==(xpatch::uniptr_t _ptr) noexcept -> bool
+		{
+			return this->ptr == _ptr.ptr;
+		}
+
+		inline auto operator!=(xpatch::uniptr_t _ptr) noexcept -> bool
+		{
+			return this->ptr != _ptr.ptr;
+		}
+	};
+
+	#pragma pack(push, 1)
+	template<class T>
+	struct backup 
+	{
+		static constexpr inline size_t size{ sizeof(T) };
+		uniptr_t ptr{};
+		union
+		{
+			T raw;
+			std::uint8_t data[size]{};
+		};
+	};
+	#pragma pack(pop)
 
 	#pragma pack(push, 1)
 	struct jmp
@@ -25,19 +88,6 @@ namespace xpatch
 	#pragma pack(pop)
 
 	#pragma pack(push, 1)
-	struct jmp_backup
-	{
-		#if INTPTR_MAX == INT64_MAX
-		static constexpr inline size_t size{ sizeof(xpatch::jmp_x64) };
-		std::uint8_t data[sizeof(xpatch::jmp_x64)];
-		#else
-		static constexpr inline size_t size{ sizeof(xpatch::jmp) };
-		std::uint8_t data[sizeof(xpatch::jmp)];
-		#endif
-	};
-	#pragma pack(pop)
-
-	#pragma pack(push, 1)
     struct call
     {
         std::uint8_t _call{ 0xE8 };
@@ -54,43 +104,13 @@ namespace xpatch
     };
     #pragma pack(pop)
 
-	#pragma pack(push, 1)
-	struct call_backup
-	{
-		#if INTPTR_MAX == INT64_MAX
-		static constexpr inline size_t size{ sizeof(xpatch::call_x64) };
-		uint8_t data[sizeof(xpatch::call_x64)];
-		#else
-		static constexpr inline size_t size{ sizeof(xpatch::call) };
-		std::uint8_t data[sizeof(xpatch::call)];
-		#endif
-	};
-	#pragma pack(pop)
-
-	union uniptr_t
-	{
-		void* ptr;
-		std::intptr_t   intptr;
-		std::uintptr_t uintptr;
-
-		inline uniptr_t(void* _ptr) noexcept : ptr{ _ptr }
-		{
-		}
-
-		template<class T>
-		requires (std::is_member_function_pointer_v<std::remove_reference_t<T>> || 
-				  std::is_function_v<std::remove_pointer_t<std::remove_reference_t<T>>>)
-		inline uniptr_t(T _ptr) noexcept
-		{
-			union _type{ decltype(_ptr) raw; void* ptr; };
-			this->ptr = _type{ .raw{ _ptr } }.ptr;
-		}
-
-		inline uniptr_t(std::integral auto _ptr) noexcept
-		{
-			this->ptr = reinterpret_cast<void*>(static_cast<uintptr_t>(_ptr));
-		}
-	};
+	#if INTPTR_MAX == INT64_MAX
+	using jmp_backup  = xpatch::backup<xpatch::jmp_x64>;
+	using call_backup = xpatch::backup<xpatch::call_x64>;
+	#else
+	using jmp_backup  = xpatch::backup<xpatch::jmp>;
+	using call_backup = xpatch::backup<xpatch::call>;
+	#endif
 
 	namespace mem 
 	{
@@ -116,8 +136,9 @@ namespace xpatch
 			execute_writecopy = 0x80,
 		};
 
+		extern auto   flush(xpatch::uniptr_t ptr, std::size_t size) noexcept -> bool;
 		extern auto protect(uniptr_t ptr, std::size_t size, mem::protect_t _protect) noexcept -> mem::protect_t;
-		extern auto   write(xpatch::uniptr_t ptr, void* buffer, std::size_t size, void* backup = nullptr) noexcept -> bool;
+		extern auto   write(xpatch::uniptr_t ptr, const void* buffer, std::size_t size, void* backup = nullptr) noexcept -> bool;
 		extern auto    read(xpatch::uniptr_t ptr, void* buffer, std::size_t size) noexcept -> bool;
 	}
 
