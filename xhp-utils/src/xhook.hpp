@@ -53,7 +53,7 @@ namespace xhook
 	template<class T>
     concept is_function_pointer = std::is_member_function_pointer_v<std::remove_reference_t<T>> ||
                                   std::is_function_v<std::remove_pointer_t<std::remove_reference_t<T>>>;
-    
+
 	template<class T = void*>
     requires (xhook::is_function_pointer<T> || std::is_pointer<T>::value)
     union union_pointer
@@ -745,252 +745,6 @@ namespace xhook
         using type = typename T::type;
     };
 
-    struct ptr
-    {
-        void* value;
-
-        inline ptr(void* ptr) noexcept : value{ ptr }
-        {
-        }
-
-        inline ptr(std::uintptr_t ptr) noexcept: value{ reinterpret_cast<void*>(ptr) }
-        {
-        }
-
-        template<xhook::is_function_pointer T>
-        inline ptr(T _ptr) noexcept : value{ xhook::uniptr_t{ _ptr }.ptr }
-        {
-        }
-
-        template<xhook::is_hook_target T>
-        inline auto operator&&(T) noexcept -> xhook::fixed_function_pointer_entry<T::func, xhook::ptr, T>
-        {
-            return { this->value };
-        }
-
-        template<xhook::is_hook_target T>
-        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::func)> 
-        {
-            *reinterpret_cast<void**>(&T::call) = this->value;
-            void** raw{ reinterpret_cast<void**>(&T::call) };
-            void*  tar{ xhook::uniptr_t{ T::func }.ptr };
-            xhook::add_hook(raw, tar, true);
-            return { T::call, T::func };
-        }
-        
-        template<class T>
-        requires (xhook::has_static_call<T> && !xhook::has_constexpr_func<T>)
-        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::call)>
-        {
-            void** raw{ reinterpret_cast<void**>(&T::call) };
-            void*  tar{ xhook::uniptr_t{ T::call }.ptr    };
-            *reinterpret_cast<void**>(&T::call) = this->value;
-            xhook::add_hook(raw, tar, true);
-            return { T::call, *reinterpret_cast<decltype(&T::call)>(&tar) };
-        }
-
-        template<class T>
-        requires (!xhook::has_static_call<T> && xhook::has_constexpr_func<T>)
-        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::func), decltype(T::func)>
-        {
-            void* raw{ this->value };
-            void* tar{ xhook::uniptr_t{ T::call }.ptr };
-            xhook::add_hook(&raw, tar, true);
-            return xhook::result
-            { 
-                *reinterpret_cast<decltype(&T::func)>(&raw), 
-                *reinterpret_cast<decltype(&T::func)>(&tar)
-            };
-        }
-        
-        template <xhook::is_xhook_function func_t>
-        inline auto operator->*(func_t func) noexcept -> xhook::result<decltype(func_t::raw)&, decltype(func_t::get())>
-        {
-            *reinterpret_cast<void**>(&func_t::raw) = this->value;
-            void** raw{ reinterpret_cast<void**>(&func_t::raw) };
-            void*  tar{ reinterpret_cast<void*>(func_t::get()) };
-            xhook::add_hook(raw, tar, true);
-            return { func_t::raw, func_t::get() };
-        }
-
-        template<xhook::is_function_pointer T>
-        inline auto operator->*(T func) noexcept -> xhook::result<T, T>
-        {
-            void* raw{ this->value };
-            void* tar{ xhook::uniptr_t{ func }.ptr };
-            xhook::add_hook(&raw, tar, true);
-            return xhook::result
-            {
-                *reinterpret_cast<T*>(&raw),
-                *reinterpret_cast<T*>(&tar)
-            };
-        }
-
-    };
-
-    template<class funcptr_t>
-    struct invoke_args;
-
-    struct rva
-    {
-        using rva_type = rva;
-        
-        void* value;
-
-        template<xhook::is_function_pointer funcptr_t, class... args_t>
-        requires std::is_invocable_v<funcptr_t, args_t...>
-        inline auto call(args_t&&... args) const noexcept -> xhook::invoke_args<funcptr_t>
-        {
-            return xhook::invoke_args<funcptr_t>{ *this, std::forward<args_t>(args)... };
-        }
-
-        inline rva(void* _rva) noexcept : value{ _rva }
-        {
-        }
-
-        inline rva(std::uintptr_t _rva) noexcept : value{ reinterpret_cast<void*>(_rva) }
-        {
-        }
-
-        template<xhook::is_hook_target T>
-        inline auto operator&&(T) noexcept -> xhook::fixed_function_pointer_entry<T::func, xhook::rva, T>
-        {
-            return { this->value };
-        }
-
-        template<class T>
-        requires (xhook::has_static_call<T> && !xhook::has_constexpr_func<T>)
-        inline auto operator&&(T) const noexcept -> xhook::pointer_entry<xhook::rva, decltype(T::call)>
-        {
-            return { *this, T::call };
-        }
-
-        template<xhook::is_xhook_function func_t>
-        inline auto operator&&(func_t func) const noexcept -> xhook::pointer_entry<xhook::rva, func_t>
-        {
-            return { *this, func };
-        }
-
-        template<xhook::is_hook_target T>
-        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::func)>
-        {
-            *reinterpret_cast<void**>(&T::call) = xhook::uniptr_t
-            {
-                reinterpret_cast<std::uintptr_t>(xhook::get_base()) + 
-                reinterpret_cast<std::uintptr_t>(this->value)
-            }.ptr;
-
-            void** raw{ reinterpret_cast<void**>(&T::call) };
-            void*  tar{ xhook::uniptr_t{ T::func }.ptr };
-            xhook::add_hook(raw, tar, true);
-            return { T::call, T::func };
-        }
-
-        template<class T>
-        requires (xhook::has_static_call<T> && !xhook::has_constexpr_func<T>)
-        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::call)>
-        {
-            void** raw{ reinterpret_cast<void**>(&T::call) };
-            void*  tar{ xhook::uniptr_t{ T::call }.ptr    };
-            *reinterpret_cast<void**>(&T::call) = xhook::uniptr_t
-            {
-                reinterpret_cast<std::uintptr_t>(xhook::get_base()) + 
-                reinterpret_cast<std::uintptr_t>(this->value)
-            }.ptr;
-            xhook::add_hook(raw, tar, true);
-            return { T::call, *reinterpret_cast<decltype(&T::call)>(&tar) };
-        }
-
-        template<class T>
-        requires (!xhook::has_static_call<T> && xhook::has_constexpr_func<T>)
-        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::func), decltype(T::func)>
-        {
-            auto ptr
-            { 
-                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
-                reinterpret_cast<std::uintptr_t>(this->value) 
-            };
-            void** raw{ reinterpret_cast<void**>(&ptr)  };
-            void*  tar{ xhook::uniptr_t{ T::call }.ptr };
-
-            xhook::add_hook(raw, tar, true);
-            return xhook::result
-            { 
-                *reinterpret_cast<decltype(&T::func)>( raw),
-                *reinterpret_cast<decltype(&T::func)>(&tar)
-            };
-        }
-
-        template <xhook::is_xhook_function func_t>
-        inline auto operator->*(func_t func) noexcept -> xhook::result<decltype(func_t::raw)&, decltype(func_t::get())>
-        {
-            *reinterpret_cast<std::uintptr_t**>(&func_t::raw) = std::uintptr_t
-            {
-                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
-                reinterpret_cast<std::uintptr_t>(this->value)
-            };
-            void** raw{ reinterpret_cast<void**>(&func_t::raw) };
-            void*  tar{ reinterpret_cast<void*>(func_t::get()) };
-            xhook::add_hook(raw, tar, true);
-            return { func_t::raw, func_t::get() };
-        }
-
-        template<xhook::is_function_pointer T>
-        inline auto operator->*(T func) noexcept -> xhook::result<T, T>
-        {
-            auto ptr
-            {
-                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
-                reinterpret_cast<std::uintptr_t>(this->value)
-            };
-            void** raw{ reinterpret_cast<void**>(&ptr) };
-            void*  tar{ xhook::uniptr_t{ func }.ptr   };
-            xhook::add_hook(raw, tar, true);
-            return xhook::result
-            {
-                *reinterpret_cast<T**>( raw),
-                *reinterpret_cast<T*> (&tar)
-            };
-        }
-    };
-
-    template<class T>
-    concept is_rva = requires(std::remove_cvref_t<T> p)
-    {
-        typename decltype(p)::rva_type;
-        requires std::same_as<decltype(p), typename decltype(p)::rva_type>;
-        { p.value } -> std::convertible_to<void*>;
-    };
-
-    template<class E>
-    concept is_rva_entry = requires
-    {
-        typename E::pointer_type;
-        requires xhook::is_rva<typename E::pointer_type>;
-    };
-
-    template<class T>
-    concept is_rva_hook_entry = (xhook::is_pointer_entry<T> && requires(T e) { requires xhook::is_rva<decltype(e.pointer)>; }) ||
-                                (xhook::is_fixed_function_pointer_entry<T> && xhook::is_rva<typename T::pointer_type>);
-
-    template<auto _func>
-    struct empty_entry
-    {
-        inline constexpr static decltype(_func) func = _func;
-    };
-
-    template<auto _func>
-    using empety_t = xhook::empty_entry<_func>;
-
-    struct nullptr_t
-    {
-        template<xhook::has_constexpr_func T>
-        inline auto operator&&(T) noexcept -> xhook::empty_entry<T::func>
-        {
-            return {};
-        }
-    };
-
     template<class T>
     struct invoke_function_traits;
 
@@ -1114,6 +868,29 @@ namespace xhook
         }
     };
 
+    template<xhook::is_function_pointer _func>
+    struct invokes : xhook::invoke_function_traits<_func>
+    {
+        using  funcptr_t = _func;
+        inline constexpr static funcptr_t func{};
+        
+        using m_this   = xhook::invoke_function_traits<funcptr_t>;
+        using ret_type = typename m_this::ret_type;
+        using m_this::m_this;
+
+        auto operator()(funcptr_t ptr) const noexcept -> ret_type
+        {
+            if constexpr (std::is_member_function_pointer_v<funcptr_t>) 
+            {
+                return std::apply(std::bind_front(ptr, m_this::object), m_this::values);
+            }
+            else 
+            {
+                return std::apply(ptr, m_this::values);
+            }
+        }
+    };
+
     template<class T>
     concept is_invoke = requires(T invoke, typename T::funcptr_t func)
     {
@@ -1124,6 +901,289 @@ namespace xhook
         requires std::same_as<typename T::funcptr_t, std::remove_cvref_t<decltype(T::func)>>;
         
         { invoke(func) } -> std::same_as<typename T::ret_type>;
+    };
+
+    namespace call
+    {
+        template<xhook::is_function_pointer auto func>
+        using call = xhook::invoke<func>;
+    }
+
+    namespace calls
+    {
+        template<xhook::is_function_pointer funcptr_t>
+        using calls = xhook::invokes<funcptr_t>;
+    }
+
+    struct ptr
+    {
+        void* value;
+
+        inline ptr(void* ptr) noexcept : value{ ptr }
+        {
+        }
+
+        inline ptr(std::uintptr_t ptr) noexcept: value{ reinterpret_cast<void*>(ptr) }
+        {
+        }
+
+        template<xhook::is_function_pointer T>
+        inline ptr(T _ptr) noexcept : value{ xhook::uniptr_t{ _ptr }.ptr }
+        {
+        }
+
+        template<xhook::is_hook_target T>
+        inline auto operator&&(T) noexcept -> xhook::fixed_function_pointer_entry<T::func, xhook::ptr, T>
+        {
+            return { this->value };
+        }
+
+        template<xhook::is_hook_target T>
+        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::func)> 
+        {
+            *reinterpret_cast<void**>(&T::call) = this->value;
+            void** raw{ reinterpret_cast<void**>(&T::call) };
+            void*  tar{ xhook::uniptr_t{ T::func }.ptr };
+            xhook::add_hook(raw, tar, true);
+            return { T::call, T::func };
+        }
+        
+        template<class T>
+        requires (xhook::has_static_call<T> && !xhook::has_constexpr_func<T>)
+        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::call)>
+        {
+            void** raw{ reinterpret_cast<void**>(&T::call) };
+            void*  tar{ xhook::uniptr_t{ T::call }.ptr    };
+            *reinterpret_cast<void**>(&T::call) = this->value;
+            xhook::add_hook(raw, tar, true);
+            return { T::call, *reinterpret_cast<decltype(&T::call)>(&tar) };
+        }
+
+        template<class T>
+        requires (!xhook::has_static_call<T> && xhook::has_constexpr_func<T>)
+        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::func), decltype(T::func)>
+        {
+            void* raw{ this->value };
+            void* tar{ xhook::uniptr_t{ T::call }.ptr };
+            xhook::add_hook(&raw, tar, true);
+            return xhook::result
+            { 
+                *reinterpret_cast<decltype(&T::func)>(&raw), 
+                *reinterpret_cast<decltype(&T::func)>(&tar)
+            };
+        }
+        
+        template <xhook::is_xhook_function func_t>
+        inline auto operator->*(func_t func) noexcept -> xhook::result<decltype(func_t::raw)&, decltype(func_t::get())>
+        {
+            *reinterpret_cast<void**>(&func_t::raw) = this->value;
+            void** raw{ reinterpret_cast<void**>(&func_t::raw) };
+            void*  tar{ reinterpret_cast<void*>(func_t::get()) };
+            xhook::add_hook(raw, tar, true);
+            return { func_t::raw, func_t::get() };
+        }
+
+        template<xhook::is_function_pointer T>
+        inline auto operator->*(T func) noexcept -> xhook::result<T, T>
+        {
+            void* raw{ this->value };
+            void* tar{ xhook::uniptr_t{ func }.ptr };
+            xhook::add_hook(&raw, tar, true);
+            return xhook::result
+            {
+                *reinterpret_cast<T*>(&raw),
+                *reinterpret_cast<T*>(&tar)
+            };
+        }
+
+    };
+
+    template<class funcptr_t>
+    struct invoke_args;
+
+    template<xhook::is_function_pointer funcptr_t>
+    struct invokes;
+
+    struct rva
+    {
+        using rva_type = rva;
+        
+        void* value;
+
+        template<xhook::is_function_pointer funcptr_t, class... args_t>
+        requires std::is_invocable_v<funcptr_t, args_t...>
+        inline auto call(args_t&&... args) const noexcept -> xhook::invoke_args<funcptr_t>
+        {
+            return xhook::invoke_args<funcptr_t>{ *this, std::forward<args_t>(args)... };
+        }
+
+        inline rva(void* _rva) noexcept : value{ _rva }
+        {
+        }
+
+        inline rva(std::uintptr_t _rva) noexcept : value{ reinterpret_cast<void*>(_rva) }
+        {
+        }
+
+        template<xhook::is_hook_target T>
+        inline auto operator&&(T) noexcept -> xhook::fixed_function_pointer_entry<T::func, xhook::rva, T>
+        {
+            return { this->value };
+        }
+
+        template<class T>
+        requires (xhook::has_static_call<T> && !xhook::has_constexpr_func<T>)
+        inline auto operator&&(T) const noexcept -> xhook::pointer_entry<xhook::rva, decltype(T::call)>
+        {
+            return { *this, T::call };
+        }
+
+        template<xhook::is_xhook_function func_t>
+        inline auto operator&&(func_t func) const noexcept -> xhook::pointer_entry<xhook::rva, func_t>
+        {
+            return { *this, func };
+        }
+
+        template<xhook::is_hook_target T>
+        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::func)>
+        {
+            *reinterpret_cast<void**>(&T::call) = xhook::uniptr_t
+            {
+                reinterpret_cast<std::uintptr_t>(xhook::get_base()) + 
+                reinterpret_cast<std::uintptr_t>(this->value)
+            }.ptr;
+
+            void** raw{ reinterpret_cast<void**>(&T::call) };
+            void*  tar{ xhook::uniptr_t{ T::func }.ptr };
+            xhook::add_hook(raw, tar, true);
+            return { T::call, T::func };
+        }
+
+        template<class T>
+        requires (xhook::has_static_call<T> && !xhook::has_constexpr_func<T>)
+        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::call)&, decltype(T::call)>
+        {
+            void** raw{ reinterpret_cast<void**>(&T::call) };
+            void*  tar{ xhook::uniptr_t{ T::call }.ptr    };
+            *reinterpret_cast<void**>(&T::call) = xhook::uniptr_t
+            {
+                reinterpret_cast<std::uintptr_t>(xhook::get_base()) + 
+                reinterpret_cast<std::uintptr_t>(this->value)
+            }.ptr;
+            xhook::add_hook(raw, tar, true);
+            return { T::call, *reinterpret_cast<decltype(&T::call)>(&tar) };
+        }
+
+        template<class T>
+        requires (!xhook::has_static_call<T> && xhook::has_constexpr_func<T>)
+        inline auto operator->*(T) const noexcept -> xhook::result<decltype(T::func), decltype(T::func)>
+        {
+            auto ptr
+            { 
+                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
+                reinterpret_cast<std::uintptr_t>(this->value) 
+            };
+            void** raw{ reinterpret_cast<void**>(&ptr)  };
+            void*  tar{ xhook::uniptr_t{ T::call }.ptr };
+
+            xhook::add_hook(raw, tar, true);
+            return xhook::result
+            { 
+                *reinterpret_cast<decltype(&T::func)>( raw),
+                *reinterpret_cast<decltype(&T::func)>(&tar)
+            };
+        }
+
+        template <xhook::is_xhook_function func_t>
+        inline auto operator->*(func_t func) noexcept -> xhook::result<decltype(func_t::raw)&, decltype(func_t::get())>
+        {
+            *reinterpret_cast<std::uintptr_t**>(&func_t::raw) = std::uintptr_t
+            {
+                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
+                reinterpret_cast<std::uintptr_t>(this->value)
+            };
+            void** raw{ reinterpret_cast<void**>(&func_t::raw) };
+            void*  tar{ reinterpret_cast<void*>(func_t::get()) };
+            xhook::add_hook(raw, tar, true);
+            return { func_t::raw, func_t::get() };
+        }
+
+        template<xhook::is_function_pointer T>
+        inline auto operator->*(T func) noexcept -> xhook::result<T, T>
+        {
+            auto ptr
+            {
+                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
+                reinterpret_cast<std::uintptr_t>(this->value)
+            };
+            void** raw{ reinterpret_cast<void**>(&ptr) };
+            void*  tar{ xhook::uniptr_t{ func }.ptr   };
+            xhook::add_hook(raw, tar, true);
+            return xhook::result
+            {
+                *reinterpret_cast<T**>( raw),
+                *reinterpret_cast<T*> (&tar)
+            };
+        }
+
+        template<xhook::is_function_pointer func_t>
+        auto operator->*(xhook::invokes<func_t> invoke) const noexcept -> typename xhook::invokes<func_t>::ret_type
+        {
+            xhook::uniptr_t<func_t> ptr
+            {
+                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
+                reinterpret_cast<std::uintptr_t>(this->value)
+            };
+            return invoke(ptr.raw);
+        }
+
+        template<xhook::is_function_pointer auto func>
+        auto operator->*(xhook::invoke<func> invoke) const noexcept -> typename xhook::invoke<func>::ret_type
+        {
+            xhook::uniptr_t<decltype(func)> ptr
+            {
+                reinterpret_cast<std::uintptr_t>(xhook::get_base()) +
+                reinterpret_cast<std::uintptr_t>(this->value)
+            };
+            return invoke(ptr.raw);
+        }
+    };
+
+    template<class T>
+    concept is_rva = requires(std::remove_cvref_t<T> p)
+    {
+        typename decltype(p)::rva_type;
+        requires std::same_as<decltype(p), typename decltype(p)::rva_type>;
+        { p.value } -> std::convertible_to<void*>;
+    };
+
+    template<class E>
+    concept is_rva_entry = requires
+    {
+        typename E::pointer_type;
+        requires xhook::is_rva<typename E::pointer_type>;
+    };
+
+    template<class T>
+    concept is_rva_hook_entry = (xhook::is_pointer_entry<T> && requires(T e) { requires xhook::is_rva<decltype(e.pointer)>; }) ||
+                                (xhook::is_fixed_function_pointer_entry<T> && xhook::is_rva<typename T::pointer_type>);
+
+    template<auto _func>
+    struct empty_entry
+    {
+        inline constexpr static decltype(_func) func = _func;
+    };
+
+    template<auto _func>
+    using empety_t = xhook::empty_entry<_func>;
+
+    struct nullptr_t
+    {
+        template<xhook::has_constexpr_func T>
+        inline auto operator&&(T) noexcept -> xhook::empty_entry<T::func>
+        {
+            return {};
+        }
     };
 
     template<class _func>
@@ -1164,11 +1224,6 @@ namespace xhook
         { args(func) } -> std::same_as<typename T::ret_type>;
     };
 
-    namespace call
-    {
-        template<xhook::is_function_pointer auto func>
-        using call = xhook::invoke<func>;
-    }
 
     template<class ...T>
     requires (xhook::has_constexpr_func<T> && ...)
