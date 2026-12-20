@@ -4,6 +4,11 @@
 
 namespace xpatch
 {
+	auto mem::flush(xpatch::uniptr_t ptr, std::size_t size) noexcept -> bool 
+	{
+		const BOOL result{ ::FlushInstructionCache(::GetCurrentProcess(), ptr.ptr, size) };
+		return static_cast<bool>(result);
+	}
 
 	auto mem::protect(uniptr_t ptr, std::size_t size, mem::protect_t _protect) noexcept -> mem::protect_t
 	{
@@ -15,7 +20,7 @@ namespace xpatch
 		return mem::invalid;
 	}
 
-	auto mem::write(xpatch::uniptr_t ptr, void* buffer, std::size_t size, void* backup) noexcept -> bool
+	auto mem::write(xpatch::uniptr_t ptr, const void* buffer, std::size_t size, void* backup) noexcept -> bool
 	{
 		DWORD  protect{};
 		SIZE_T written{};
@@ -49,6 +54,10 @@ namespace xpatch
 
 	auto jmp_write(xpatch::uniptr_t org, xpatch::uniptr_t tar, xpatch::jmp_backup* backup) noexcept -> bool
 	{
+		if (backup != nullptr) 
+		{
+			backup->ptr = org;
+		}
 		if constexpr (sizeof(void*) == 4)
 		{
 			xpatch::jmp jmp{ .addr{ tar.uintptr - org.uintptr - 5 } };
@@ -61,7 +70,7 @@ namespace xpatch
 				.low = static_cast<uint32_t>(tar.uintptr),
 				.high = static_cast<uint32_t>(tar.uintptr >> 32)
 			};
-			return mem::write(org, &jmp_x64, sizeof(xpatch::jmp_x64), backup);
+			return mem::write(org, &jmp_x64, sizeof(xpatch::jmp_x64), &backup->data);
 		} 
 		else 
 		{
@@ -71,6 +80,11 @@ namespace xpatch
 
 	auto call_write(xpatch::uniptr_t org, xpatch::uniptr_t tar, xpatch::call_backup* backup) noexcept -> bool
 	{
+		if (backup != nullptr)
+		{
+			backup->ptr = org;
+		}
+
 		if constexpr (sizeof(void*) == 4)
 		{
 			xpatch::call call{ .addr{ tar.uintptr - org.uintptr - 5 } };
