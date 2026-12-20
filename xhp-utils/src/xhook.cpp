@@ -2,6 +2,11 @@
 #include <xhook.hpp>
 #include <windows.h>
 #include <detours.h>
+#include <cstdint>
+
+#if defined(_MSC_VER) || defined(__clang__)
+#include <intrin.h>
+#endif
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #define noinline __declspec(noinline)
@@ -88,16 +93,34 @@ namespace xhook
 
     auto get_base(void) noexcept -> void*
     {
-        return ::GetModuleHandleW(NULL);
+        #if defined(_MSC_VER) || defined(__clang__) 
+        {
+            return *reinterpret_cast<void**>(__readfsdword(0x30) + 0x08);
+        }
+        #else
+        {
+            std::uintptr_t peb{};
+            __asm__ volatile ("mov %%fs:0x30, %0" : "=r"(peb));
+            return *reinterpret_cast<void**>(peb + 0x08);
+        }
+        #endif
     }
 
     auto get_base(const char* module) noexcept -> void*
     {
+        if (module == nullptr) 
+        {
+            return xhook::get_base();
+        }
         return ::GetModuleHandleA(module);
     }
 
     auto get_base(const wchar_t* module) noexcept -> void*
     {
+        if (module == nullptr)
+        {
+            return xhook::get_base();
+        }
         return ::GetModuleHandleW(module);
     }
 
@@ -108,6 +131,13 @@ namespace xhook
 
     auto get_addr(const char* symbol) noexcept -> void*
     {
-        return ::GetProcAddress(::GetModuleHandleW(NULL), symbol);
+        const auto module{ reinterpret_cast<HMODULE>(xhook::get_base()) };
+        return ::GetProcAddress(module, symbol);
+    }
+
+    extern "C" IMAGE_DOS_HEADER __ImageBase;
+    auto xmodule::self() noexcept -> xhook::xmodule
+    {
+        return &__ImageBase;
     }
 }
