@@ -551,6 +551,15 @@ namespace xhook
             void*  tar{ xhook::uniptr_t{ _func }.ptr };
             return xhook::unhook(raw, tar, commit);
         }
+
+        static inline auto is_hooked() noexcept -> bool 
+        {
+            return bool
+            {
+                xhook::uniptr_t{ xhook::target<_func>::call }.ptr !=
+                xhook::uniptr_t{ xhook::target<_func>::func }.ptr
+            };
+        }
     };
 
     template<class T>
