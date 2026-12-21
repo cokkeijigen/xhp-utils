@@ -545,13 +545,6 @@ namespace xhook
         inline           static decltype(_func) call = _func;
         inline constexpr static decltype(_func) func = _func;
 
-        static inline auto unhook(bool commit = true) noexcept -> bool
-        {
-            void** raw{ reinterpret_cast<void**>(&xhook::target<_func>::call) };
-            void*  tar{ xhook::uniptr_t{ _func }.ptr };
-            return xhook::unhook(raw, tar, commit);
-        }
-
         static inline auto is_hooked() noexcept -> bool 
         {
             return bool
@@ -559,6 +552,17 @@ namespace xhook
                 xhook::uniptr_t{ xhook::target<_func>::call }.ptr !=
                 xhook::uniptr_t{ xhook::target<_func>::func }.ptr
             };
+        }
+
+        static inline auto unhook(bool commit = true) noexcept -> bool
+        {
+            if (xhook::target<_func>::is_hooked()) 
+            {
+                void** raw{ reinterpret_cast<void**>(&xhook::target<_func>::call) };
+                void*  tar{ xhook::uniptr_t{ _func }.ptr };
+                return xhook::unhook(raw, tar, commit);
+            }
+            return true;
         }
     };
 
