@@ -11,6 +11,11 @@ namespace xpatch
 		std::intptr_t   intptr;
 		std::uintptr_t uintptr;
 
+		inline ~uniptr_t() noexcept 
+		{
+			this->ptr = nullptr;			
+		}
+
 		inline uniptr_t() noexcept : ptr{ nullptr } 
 		{
 		}
@@ -27,7 +32,7 @@ namespace xpatch
 			union _type{ decltype(_ptr) raw; void* ptr; };
 			this->ptr = _type{ .raw{ _ptr } }.ptr;
 		}
-
+		
 		inline uniptr_t(std::integral auto _ptr) noexcept
 		{
 			this->ptr = reinterpret_cast<void*>(static_cast<uintptr_t>(_ptr));
@@ -51,6 +56,28 @@ namespace xpatch
 		inline auto operator!=(xpatch::uniptr_t _ptr) noexcept -> bool
 		{
 			return this->ptr != _ptr.ptr;
+		}
+
+		inline auto operator+(xpatch::uniptr_t _ptr) const noexcept -> xpatch::uniptr_t
+		{
+			return xpatch::uniptr_t{ this->uintptr + _ptr.uintptr };
+		}
+
+		inline auto operator-(xpatch::uniptr_t _ptr) const noexcept -> xpatch::uniptr_t
+		{
+			return xpatch::uniptr_t{ this->uintptr - _ptr.uintptr };
+		}
+
+		inline auto operator+=(xpatch::uniptr_t _ptr) noexcept -> xpatch::uniptr_t&
+		{
+			this->uintptr += _ptr.uintptr;
+			return *this;
+		}
+
+		inline auto operator-=(xpatch::uniptr_t _ptr) noexcept -> xpatch::uniptr_t&
+		{
+			this->uintptr -= _ptr.uintptr;
+			return *this;
 		}
 	};
 
